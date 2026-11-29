@@ -1,0 +1,16 @@
+#cloud-config
+# Azure VM "Custom data" maydoniga qo'yiladi: Docker o'rnatadi, kodni GitHub dan oladi va saytni ishga tushiradi.
+# Maxfiy kalitlar VM ichida tasodifiy yaratiladi; API kaliti VM ning seriya jurnaliga (Boot diagnostics) yoziladi.
+package_update: true
+packages: [docker.io, docker-compose-v2, git]
+swap:
+  filename: /swapfile
+  size: 2G
+runcmd:
+  - git clone --depth 1 https://github.com/diyorrr000/smart-cloud-hub /opt/smart-cloud-hub
+  - systemctl enable --now docker
+  - cd /opt/smart-cloud-hub/deploy/azure && printf "API_KEY=%s\nDB_PASSWORD=%s\nMINIO_PASSWORD=%s\n" $(openssl rand -hex 12) $(openssl rand -hex 16) $(openssl rand -hex 16) > .env && chmod 600 .env
+  - cd /opt/smart-cloud-hub/deploy/azure && docker compose -f docker-compose.azure.yml --env-file .env up -d --build
+  - sleep 45
+  - cd /opt/smart-cloud-hub/deploy/azure && docker compose -f docker-compose.azure.yml exec -T api python scripts/seed_azure.py
+  - grep API_KEY /opt/smart-cloud-hub/deploy/azure/.env | sed 's/^/SMART-CLOUD-HUB /' > /dev/console
