@@ -1,0 +1,8 @@
+__pycache__/
+.pytest_cache/
+*.db
+storage/
+.env
+deploy/azure/cloud-init.yaml
+.terraform/
+*.tfstate*

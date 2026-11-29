@@ -1,0 +1,7 @@
+apiVersion: 1
+providers:
+  - name: smart-cloud-hub
+    folder: Smart Cloud Hub
+    type: file
+    options:
+      path: /etc/grafana/provisioning/dashboards

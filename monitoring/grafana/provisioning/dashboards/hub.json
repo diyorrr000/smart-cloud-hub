@@ -1,0 +1,27 @@
+{
+  "title": "Smart Cloud Hub",
+  "uid": "smart-cloud-hub",
+  "schemaVersion": 39,
+  "refresh": "10s",
+  "time": {"from": "now-1h", "to": "now"},
+  "panels": [
+    {"type": "timeseries", "title": "So'rovlar / soniya", "gridPos": {"x": 0, "y": 0, "w": 12, "h": 8},
+     "datasource": {"type": "prometheus", "uid": "prom"},
+     "targets": [{"expr": "sum(rate(hub_http_requests_total[1m])) by (path)", "legendFormat": "{{path}}"}]},
+    {"type": "timeseries", "title": "p95 kechikish (s)", "gridPos": {"x": 12, "y": 0, "w": 12, "h": 8},
+     "datasource": {"type": "prometheus", "uid": "prom"},
+     "targets": [{"expr": "histogram_quantile(0.95, sum(rate(hub_http_request_duration_seconds_bucket[5m])) by (le))"}]},
+    {"type": "bargauge", "title": "Loyiha oylik xarajati (USD)", "gridPos": {"x": 0, "y": 8, "w": 12, "h": 8},
+     "datasource": {"type": "prometheus", "uid": "prom"},
+     "targets": [{"expr": "hub_project_monthly_cost_usd", "legendFormat": "{{project}}"}]},
+    {"type": "piechart", "title": "Resurslar (provayder bo'yicha)", "gridPos": {"x": 12, "y": 8, "w": 12, "h": 8},
+     "datasource": {"type": "prometheus", "uid": "prom"},
+     "targets": [{"expr": "sum(hub_resources) by (provider)", "legendFormat": "{{provider}}"}]},
+    {"type": "stat", "title": "5xx xatolar ulushi", "gridPos": {"x": 0, "y": 16, "w": 12, "h": 6},
+     "datasource": {"type": "prometheus", "uid": "prom"},
+     "targets": [{"expr": "sum(rate(hub_http_requests_total{status=~\"5..\"}[5m])) / sum(rate(hub_http_requests_total[5m]))"}]},
+    {"type": "stat", "title": "Bulutga yuklangan (bayt)", "gridPos": {"x": 12, "y": 16, "w": 12, "h": 6},
+     "datasource": {"type": "prometheus", "uid": "prom"},
+     "targets": [{"expr": "sum(hub_uploaded_bytes_total)"}]}
+  ]
+}

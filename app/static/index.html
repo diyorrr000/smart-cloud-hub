@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart Cloud Hub</title>
+<style>
+  :root{--bg:#f4f6fa;--card:#fff;--ink:#1c2333;--muted:#6b7487;--line:#e3e7ef;--pri:#2563eb;
+        --aws:#f59e0b;--azure:#0ea5e9;--gcp:#10b981;--bad:#dc2626;--ok:#16a34a;--warn:#d97706}
+  *{box-sizing:border-box} body{margin:0;font:14px/1.45 "Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+  aside{position:fixed;inset:0 auto 0 0;width:220px;background:#111827;color:#cbd5e1;padding:20px 14px}
+  aside h1{font-size:18px;color:#fff;margin:0 0 4px} aside .sub{font-size:12px;color:#94a3b8;margin-bottom:22px}
+  aside a{display:block;padding:9px 12px;border-radius:8px;color:#cbd5e1;text-decoration:none;margin-bottom:4px}
+  aside a.active,aside a:hover{background:#1f2937;color:#fff}
+  aside .foot{position:absolute;bottom:16px;left:14px;right:14px;font-size:12px;color:#94a3b8}
+  main{margin-left:220px;padding:24px 28px}
+  header{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}
+  header h2{margin:0;font-size:22px} .pill{padding:4px 10px;border-radius:999px;font-size:12px;font-weight:600}
+  .pill.ok{background:#dcfce7;color:var(--ok)} .pill.bad{background:#fee2e2;color:var(--bad)} .pill.warn{background:#fef3c7;color:var(--warn)}
+  .grid{display:grid;gap:16px} .g4{grid-template-columns:repeat(4,1fr)} .g2{grid-template-columns:1fr 1fr} .g3{grid-template-columns:2fr 1fr}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+  .card h3{margin:0 0 12px;font-size:15px} .kpi .v{font-size:26px;font-weight:700} .kpi .l{color:var(--muted);font-size:12px}
+  table{width:100%;border-collapse:collapse} th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}
+  th{font-size:12px;color:var(--muted);font-weight:600} td.num{text-align:right;font-variant-numeric:tabular-nums}
+  .tag{display:inline-block;padding:2px 8px;border-radius:6px;font-size:12px;font-weight:600;color:#fff}
+  .aws{background:var(--aws)} .azure{background:var(--azure)} .gcp{background:var(--gcp)}
+  form{display:flex;flex-wrap:wrap;gap:8px;align-items:end} label{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:3px}
+  input,select{padding:7px 9px;border:1px solid var(--line);border-radius:8px;font:inherit}
+  button{padding:8px 14px;border:0;border-radius:8px;background:var(--pri);color:#fff;font-weight:600;cursor:pointer}
+  button.ghost{background:#eef2ff;color:var(--pri)}
+  .bar{height:10px;border-radius:6px;background:#e5e7eb;overflow:hidden} .bar>i{display:block;height:100%}
+  .tips li{margin-bottom:6px} .muted{color:var(--muted)} .row{display:flex;justify-content:space-between;align-items:center;margin:6px 0}
+  section{display:none} section.on{display:block} .mt{margin-top:16px}
+  #toast{position:fixed;right:20px;bottom:20px;background:#111827;color:#fff;padding:10px 14px;border-radius:8px;display:none}
+</style>
+</head>
+<body>
+<aside>
+  <h1>☁ Smart Cloud Hub</h1>
+  <div class="sub">Bulutli infratuzilmani boshqarish</div>
+  <a href="#overview" data-t="overview">Boshqaruv paneli</a>
+  <a href="#resources" data-t="resources">Bulut resurslari</a>
+  <a href="#costs" data-t="costs">Xarajatlar tahlili</a>
+  <a href="#files" data-t="files">Fayllar (S3)</a>
+  <a href="#monitoring" data-t="monitoring">Monitoring</a>
+  <a href="/docs" target="_blank">API hujjatlari ↗</a>
+  <div class="foot">v1.0.0 · <span id="backend"></span></div>
+</aside>
+<main>
+  <header>
+    <h2 id="title">Boshqaruv paneli</h2>
+    <div style="display:flex;gap:10px;align-items:center">
+      <select id="project"></select>
+      <span id="health" class="pill">…</span>
+    </div>
+  </header>
+
+  <section id="overview">
+    <div class="grid g4">
+      <div class="card kpi"><div class="l">Loyihalar</div><div class="v" id="k-proj">–</div></div>
+      <div class="card kpi"><div class="l">Faol resurslar</div><div class="v" id="k-res">–</div></div>
+      <div class="card kpi"><div class="l">Oylik xarajat (barcha loyihalar)</div><div class="v" id="k-cost">–</div></div>
+      <div class="card kpi"><div class="l">Byudjetdan oshgan loyihalar</div><div class="v" id="k-over">–</div></div>
+    </div>
+    <div class="grid g2 mt">
+      <div class="card"><h3>Loyihalar bo'yicha byudjet holati</h3><div id="budgets"></div></div>
+      <div class="card"><h3>Provayderlar bo'yicha oylik xarajat (USD)</h3><svg id="provChart" width="100%" height="220"></svg></div>
+    </div>
+  </section>
+
+  <section id="resources">
+    <div class="card"><h3>Yangi resurs qo'shish</h3>
+      <form id="resForm">
+        <label>Nomi<input name="name" required value="web-server-2"></label>
+        <label>Turi<select name="kind"><option value="vm">Virtual mashina</option><option value="database">Ma'lumotlar bazasi</option><option value="storage">Obyektli saqlash</option></select></label>
+        <label>Provayder<select name="provider"><option>aws</option><option>azure</option><option>gcp</option></select></label>
+        <label>Mintaqa<input name="region" value="us-east-1"></label>
+        <label>O'lcham<input name="size" value="t3.small"></label>
+        <button>Qo'shish</button>
+      </form>
+    </div>
+    <div class="card mt"><h3>Loyiha resurslari</h3>
+      <table><thead><tr><th>#</th><th>Nomi</th><th>Turi</th><th>Provayder</th><th>Mintaqa</th><th>O'lcham</th><th>Holati</th><th class="num">$/soat</th><th class="num">$/oy</th><th></th></tr></thead>
+      <tbody id="resBody"></tbody></table>
+    </div>
+  </section>
+
+  <section id="costs">
+    <div class="grid g3">
+      <div class="card"><h3>Xarajat taqsimoti (resurs turi bo'yicha)</h3><svg id="kindChart" width="100%" height="240"></svg></div>
+      <div class="card"><h3>Byudjet</h3><div id="budgetBox"></div></div>
+    </div>
+    <div class="card mt"><h3>Tejash bo'yicha tavsiyalar</h3><ul class="tips" id="tips"></ul></div>
+  </section>
+
+  <section id="files">
+    <div class="card"><h3>Faylni bulutga yuklash</h3>
+      <form id="upForm"><input type="file" name="file" required><button>Yuklash</button></form>
+    </div>
+    <div class="card mt"><h3>Bulutdagi fayllar</h3>
+      <table><thead><tr><th>#</th><th>Fayl nomi</th><th>Obyekt kaliti (S3 key)</th><th>Turi</th><th class="num">Hajmi</th><th>Saqlash</th><th>Yuklangan</th><th></th></tr></thead>
+      <tbody id="fileBody"></tbody></table>
+    </div>
+  </section>
+
+  <section id="monitoring">
+    <div class="grid g4">
+      <div class="card kpi"><div class="l">Ishlash vaqti</div><div class="v" id="m-up">–</div></div>
+      <div class="card kpi"><div class="l">Jami so'rovlar</div><div class="v" id="m-req">–</div></div>
+      <div class="card kpi"><div class="l">O'rtacha / p95 kechikish</div><div class="v" id="m-lat">–</div></div>
+      <div class="card kpi"><div class="l">Xatolar ulushi (5xx)</div><div class="v" id="m-err">–</div></div>
+    </div>
+    <div class="grid g2 mt">
+      <div class="card"><h3>Kechikish taqsimoti (so'rovlar soni)</h3><svg id="latChart" width="100%" height="220"></svg></div>
+      <div class="card"><h3>Eng ko'p chaqirilgan endpointlar</h3><table><tbody id="topPaths"></tbody></table></div>
+    </div>
+    <div class="grid g2 mt">
+      <div class="card"><h3>Komponentlar holati (/health)</h3><table><tbody id="healthBody"></tbody></table></div>
+      <div class="card"><h3>HTTP javob kodlari</h3><table><tbody id="statusBody"></tbody></table></div>
+    </div>
+  </section>
+</main>
+<div id="toast"></div>
+
+<script>
+let KEY = localStorageGet("hubKey") || "dev-key";
+const COLORS = {aws:"#f59e0b", azure:"#0ea5e9", gcp:"#10b981", vm:"#6366f1", database:"#ec4899", storage:"#14b8a6", function:"#a855f7"};
+const KIND = {vm:"Virtual mashina", database:"Ma'lumotlar bazasi", storage:"Obyektli saqlash", function:"Funksiya"};
+const TITLES = {overview:"Boshqaruv paneli", resources:"Bulut resurslari", costs:"Xarajatlar tahlili", files:"Fayllar (S3)", monitoring:"Monitoring"};
+let projects = [], pid = null;
+
+function localStorageGet(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
+const $ = s => document.querySelector(s);
+const usd = v => "$" + Number(v).toFixed(2);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+async function api(path, opts = {}, retry = true) {
+  opts.headers = Object.assign({}, opts.headers || {}, {"X-API-Key": KEY});
+  const r = await fetch(path, opts);
+  if (r.status === 401 && retry) {
+    const k = prompt("Bu amal uchun API kalitini kiriting:");
+    if (k) { KEY = k.trim(); try { localStorage.setItem("hubKey", KEY); } catch (e) {} return api(path, opts, false); }
+  }
+  if (!r.ok && r.status !== 204) throw new Error((await r.json()).detail || r.status);
+  return r.status === 204 ? null : r.json();
+}
+function toast(m){ const t=$("#toast"); t.textContent=m; t.style.display="block"; setTimeout(()=>t.style.display="none",2500); }
+
+function bars(svg, data, colorOf, fmt = usd) {
+  const el = $(svg), W = el.clientWidth || 500, H = +el.getAttribute("height");
+  const keys = Object.keys(data); if (!keys.length) { el.innerHTML = '<text x="10" y="30" fill="#6b7487">Ma\'lumot yo\'q</text>'; return; }
+  const max = Math.max(...Object.values(data), 0.0001), bw = Math.min(90, (W - 40) / keys.length - 20);
+  let out = `<line x1="30" y1="${H-30}" x2="${W-10}" y2="${H-30}" stroke="#e3e7ef"/>`;
+  keys.forEach((k, i) => {
+    const h = (H - 70) * data[k] / max, x = 40 + i * (bw + 20), y = H - 30 - h;
+    out += `<rect x="${x}" y="${y}" width="${bw}" height="${h}" rx="5" fill="${colorOf(k)}"/>
+            <text x="${x + bw/2}" y="${y - 6}" text-anchor="middle" font-size="12" font-weight="600">${fmt(data[k])}</text>
+            <text x="${x + bw/2}" y="${H - 12}" text-anchor="middle" font-size="12" fill="#6b7487">${esc(k)}</text>`;
+  });
+  el.innerHTML = out;
+}
+
+async function loadProjects() {
+  projects = await api("/projects");
+  const sel = $("#project");
+  sel.innerHTML = projects.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join("");
+  if (!pid && projects.length) pid = projects[0].id;
+  sel.value = pid;
+}
+
+async function overview() {
+  const reports = await Promise.all(projects.map(p => api(`/projects/${p.id}/costs`)));
+  const res = await Promise.all(projects.map(p => api(`/projects/${p.id}/resources`)));
+  const prov = {};
+  reports.forEach(r => Object.entries(r.by_provider).forEach(([k, v]) => prov[k] = (prov[k] || 0) + v));
+  $("#k-proj").textContent = projects.length;
+  $("#k-res").textContent = res.flat().filter(r => r.status === "running").length + " / " + res.flat().length;
+  $("#k-cost").textContent = usd(reports.reduce((a, r) => a + r.estimated_monthly_cost, 0));
+  $("#k-over").textContent = reports.filter(r => r.over_budget).length;
+  $("#budgets").innerHTML = reports.map(r => {
+    const pc = Math.min(r.budget_used_percent, 100), c = r.over_budget ? "var(--bad)" : pc > 80 ? "var(--warn)" : "var(--ok)";
+    return `<div class="row"><b>${esc(r.project)}</b><span>${usd(r.estimated_monthly_cost)} / ${usd(r.monthly_budget)} (${r.budget_used_percent}%)</span></div>
+            <div class="bar"><i style="width:${pc}%;background:${c}"></i></div>`;
+  }).join("");
+  bars("#provChart", prov, k => COLORS[k]);
+}
+
+async function resources() {
+  const rows = await api(`/projects/${pid}/resources`);
+  $("#resBody").innerHTML = rows.map(r => `<tr><td>${r.id}</td><td><b>${esc(r.name)}</b></td><td>${KIND[r.kind]}</td>
+    <td><span class="tag ${r.provider}">${r.provider.toUpperCase()}</span></td><td>${esc(r.region)}</td><td>${esc(r.size)}</td>
+    <td><span class="pill ${r.status === "running" ? "ok" : "warn"}">${r.status === "running" ? "ishlamoqda" : "to'xtatilgan"}</span></td>
+    <td class="num">${r.hourly_cost.toFixed(4)}</td><td class="num"><b>${usd(r.monthly_cost)}</b></td>
+    <td>${r.kind === "storage" ? "" : `<button class="ghost" onclick="toggle(${r.id},'${r.status}')">${r.status === "running" ? "To'xtatish" : "Yoqish"}</button>`}</td></tr>`).join("");
+}
+async function toggle(id, st) {
+  await api(`/resources/${id}/status`, {method: "PATCH", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({status: st === "running" ? "stopped" : "running"})});
+  toast("Holat o'zgartirildi"); resources();
+}
+$("#resForm").onsubmit = async e => {
+  e.preventDefault();
+  const d = Object.fromEntries(new FormData(e.target));
+  try { await api(`/projects/${pid}/resources`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(d)});
+        toast("Resurs qo'shildi"); resources(); } catch (err) { toast("Xato: " + err.message); }
+};
+
+async function costs() {
+  const r = await api(`/projects/${pid}/costs`);
+  const kinds = {}; Object.entries(r.by_kind).forEach(([k, v]) => kinds[KIND[k]] = v);
+  bars("#kindChart", kinds, k => COLORS[Object.keys(KIND).find(x => KIND[x] === k)]);
+  const pc = Math.min(r.budget_used_percent, 100), c = r.over_budget ? "var(--bad)" : pc > 80 ? "var(--warn)" : "var(--ok)";
+  $("#budgetBox").innerHTML = `<div class="kpi"><div class="l">Taxminiy oylik xarajat</div><div class="v">${usd(r.estimated_monthly_cost)}</div></div>
+    <div class="row mt"><span class="muted">Oylik byudjet</span><b>${usd(r.monthly_budget)}</b></div>
+    <div class="bar"><i style="width:${pc}%;background:${c}"></i></div>
+    <div class="row"><span class="muted">Foydalanilgan</span><b>${r.budget_used_percent}%</b></div>
+    <div class="mt"><span class="pill ${r.over_budget ? "bad" : "ok"}">${r.over_budget ? "Byudjetdan oshgan" : "Byudjet doirasida"}</span></div>
+    <div class="mt muted">${Object.entries(r.by_provider).map(([k, v]) => `<span class="tag ${k}">${k.toUpperCase()}</span> ${usd(v)}`).join(" &nbsp; ")}</div>`;
+  $("#tips").innerHTML = r.recommendations.length ? r.recommendations.map(t => `<li>${esc(t)}</li>`).join("") : "<li class='muted'>Tavsiyalar yo'q — xarajatlar optimal.</li>";
+}
+
+async function files() {
+  const rows = await api(`/projects/${pid}/files`);
+  const kb = b => b > 1048576 ? (b / 1048576).toFixed(1) + " MB" : (b / 1024).toFixed(1) + " KB";
+  $("#fileBody").innerHTML = rows.length ? rows.map(f => `<tr><td>${f.id}</td><td><b>${esc(f.filename)}</b></td>
+    <td class="muted" style="font-family:monospace;font-size:12px">${esc(f.key)}</td><td>${esc(f.content_type)}</td>
+    <td class="num">${kb(f.size_bytes)}</td><td><span class="pill ok">${f.backend.toUpperCase()}</span></td>
+    <td>${new Date(f.created_at).toLocaleString("uz-UZ")}</td><td><a href="/files/${f.id}/download">Yuklab olish</a></td></tr>`).join("")
+    : "<tr><td colspan=8 class='muted'>Fayllar yo'q</td></tr>";
+}
+$("#upForm").onsubmit = async e => {
+  e.preventDefault();
+  try { await api(`/projects/${pid}/files`, {method: "POST", body: new FormData(e.target)}); toast("Fayl bulutga yuklandi"); files(); }
+  catch (err) { toast("Xato: " + err.message); }
+};
+
+async function monitoring() {
+  const [s, h] = await Promise.all([api("/stats"), api("/health")]);
+  const up = s.uptime_seconds; $("#m-up").textContent = up > 3600 ? (up / 3600).toFixed(1) + " soat" : Math.round(up / 60) + " daq";
+  $("#m-req").textContent = s.requests_total.toLocaleString("uz-UZ");
+  $("#m-lat").textContent = s.avg_latency_ms + " / " + s.p95_latency_ms + " ms";
+  $("#m-err").textContent = (s.error_rate * 100).toFixed(2) + "%";
+  const lb = {}; let prev = 0;
+  Object.entries(s.latency_buckets).forEach(([le, v]) => {
+    if (le !== "+Inf" && +le <= 0.1) { lb["≤" + Math.round(le * 1000) + " ms"] = v - prev; prev = v; }
+  });
+  lb[">100 ms"] = s.requests_total ? (Object.values(s.latency_buckets).pop() - prev) : 0;
+  bars("#latChart", lb, () => "#6366f1", v => v);
+  $("#topPaths").innerHTML = Object.entries(s.top_paths).map(([k, v]) => `<tr><td style="font-family:monospace;font-size:12px">${esc(k)}</td><td class="num"><b>${v}</b></td></tr>`).join("");
+  const comp = [["API xizmati", true, "FastAPI " + h.version], ["Ma'lumotlar bazasi", h.database, "SQL ulanish (SELECT 1)"], ["Obyektli saqlash", h.storage, h.storage_backend.toUpperCase() + " bucket"]];
+  $("#healthBody").innerHTML = comp.map(([n, ok, d]) => `<tr><td><b>${n}</b></td><td class="muted">${d}</td><td><span class="pill ${ok ? "ok" : "bad"}">${ok ? "Ishlayapti" : "Nosoz"}</span></td></tr>`).join("");
+  $("#statusBody").innerHTML = Object.entries(s.by_status).map(([k, v]) => `<tr><td><span class="pill ${k < 400 ? "ok" : k < 500 ? "warn" : "bad"}">${k}</span></td><td class="muted">${k < 300 ? "Muvaffaqiyatli" : k < 500 ? "Mijoz xatosi" : "Server xatosi"}</td><td class="num"><b>${v}</b></td></tr>`).join("");
+}
+
+async function health() {
+  const h = await api("/health");
+  const el = $("#health"); el.className = "pill " + (h.status === "ok" ? "ok" : "bad");
+  el.textContent = h.status === "ok" ? "● Tizim ishlayapti" : "● Nosozlik"; $("#backend").textContent = "saqlash: " + h.storage_backend.toUpperCase();
+}
+
+const VIEWS = {overview, resources, costs, files, monitoring};
+async function route() {
+  const t = (location.hash || "#overview").slice(1);
+  document.querySelectorAll("section").forEach(s => s.classList.toggle("on", s.id === t));
+  document.querySelectorAll("aside a[data-t]").forEach(a => a.classList.toggle("active", a.dataset.t === t));
+  $("#title").textContent = TITLES[t];
+  await VIEWS[t]();
+  document.body.dataset.ready = t;
+}
+$("#project").onchange = e => { pid = +e.target.value; route(); };
+window.onhashchange = route;
+(async () => { await loadProjects(); await health(); await route(); })();
+</script>
+</body>
+</html>

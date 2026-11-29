@@ -1,0 +1,51 @@
+# Lokal "bulut" muhiti: API + PostgreSQL (RDS o'rnida) + MinIO (S3 o'rnida)
+# + Prometheus + Grafana. Ishga tushirish: docker compose up -d --build
+services:
+  api:
+    build: .
+    ports: ["8000:8000"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://hub:hubpass@db:5432/hub
+      S3_BUCKET: smart-cloud-hub
+      S3_ENDPOINT_URL: http://minio:9000
+      AWS_ACCESS_KEY_ID: minioadmin
+      AWS_SECRET_ACCESS_KEY: minioadmin
+      API_KEY: ${API_KEY:-dev-key}
+    depends_on:
+      db: {condition: service_healthy}
+      minio: {condition: service_started}
+    restart: unless-stopped
+
+  db:
+    image: postgres:17-alpine
+    environment: {POSTGRES_USER: hub, POSTGRES_PASSWORD: hubpass, POSTGRES_DB: hub}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hub"]
+      interval: 5s
+      retries: 10
+
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    ports: ["9000:9000", "9001:9001"]
+    volumes: [miniodata:/data]
+
+  prometheus:
+    image: prom/prometheus:latest
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
+    ports: ["9090:9090"]
+
+  grafana:
+    image: grafana/grafana:latest
+    environment: {GF_SECURITY_ADMIN_PASSWORD: admin}
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+    ports: ["3000:3000"]
+    depends_on: [prometheus]
+
+volumes:
+  pgdata:
+  miniodata:
