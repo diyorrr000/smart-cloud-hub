@@ -1,5 +1,5 @@
 # Azure VM (B1s, 1 GB RAM) uchun yengil konfiguratsiya:
-# sayt 80-portda, PostgreSQL, MinIO (S3-mos ombor), Prometheus 9090-portda.
+# sayt 80-portda, PostgreSQL, SeaweedFS (S3-mos ombor), Prometheus 9090-portda.
 services:
   api:
     build: ../..
@@ -7,13 +7,13 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://hub:${DB_PASSWORD}@db:5432/hub
       S3_BUCKET: smart-cloud-hub
-      S3_ENDPOINT_URL: http://minio:9000
-      AWS_ACCESS_KEY_ID: hubminio
+      S3_ENDPOINT_URL: http://s3:8333
+      AWS_ACCESS_KEY_ID: hub
       AWS_SECRET_ACCESS_KEY: ${MINIO_PASSWORD}
       API_KEY: ${API_KEY}
     depends_on:
       db: {condition: service_healthy}
-      minio: {condition: service_started}
+      s3: {condition: service_started}
     restart: unless-stopped
     mem_limit: 300m
 
@@ -26,11 +26,11 @@ services:
     restart: unless-stopped
     mem_limit: 200m
 
-  minio:
-    image: minio/minio:latest
-    command: server /data
-    environment: {MINIO_ROOT_USER: hubminio, MINIO_ROOT_PASSWORD: "${MINIO_PASSWORD}"}
-    volumes: [miniodata:/data]
+  s3:
+    # S3-mos obyektli ombor (SeaweedFS). Faqat ichki tarmoqda, tashqariga ochilmagan.
+    image: chrislusf/seaweedfs:latest
+    command: ["server", "-s3", "-dir=/data", "-volume.max=5", "-master.volumeSizeLimitMB=256"]
+    volumes: [s3data:/data]
     restart: unless-stopped
     mem_limit: 250m
 
@@ -46,4 +46,4 @@ services:
 
 volumes:
   pgdata:
-  miniodata:
+  s3data:
